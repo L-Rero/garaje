@@ -44,7 +44,9 @@ const coche = id => S.cars.find(c => c.id === id) || null;
 const putItem = (k, x) => { const L = S[k], i = L.findIndex(y => y.id === x.id); if (i >= 0) L[i] = x; else L.push(x); save(); };
 function borrar(k, id) {
   if (k === 'files') ARCH.olvidar([id]);
-  if (k === 'log') { const f = S.files.filter(x => x.ev === id).map(x => x.id); ARCH.olvidar(f); S.files = S.files.filter(x => x.ev !== id); }
+  if (k === 'log') { const f = S.files.filter(x => x.ev === id).map(x => x.id); ARCH.olvidar(f); S.files = S.files.filter(x => x.ev !== id);
+    // el aviso creado con este apunte se va con él, si no se ha usado en otro
+    if (!S.log.some(e => e.id !== id && (e.plans || []).includes(id + 'p'))) S.plans = S.plans.filter(p => p.id !== id + 'p'); }
   if (k === 'plans') S.log.forEach(e => { if ((e.plans || []).includes(id)) e.plans = e.plans.filter(p => p !== id); });
   if (k === 'cars') { ARCH.olvidar(S.files.filter(x => x.car === id).map(x => x.id)); ['log', 'plans', 'files'].forEach(l => S[l] = S[l].filter(x => x.car !== id)); }
   S[k] = S[k].filter(y => y.id !== id); save();

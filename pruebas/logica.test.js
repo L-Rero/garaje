@@ -52,11 +52,6 @@ test('aviso de una vez desaparece al hacerlo', () => {
   const s = S({ plans: [{ id: 'p', car: 'c', name: 'Batería', once: true, date: '2026-01-10' }] });
   ok(L.avisos(s, '2026-01-01').some(x => x.kind === 'plan')); s.log.push(e('1', 'taller', '2026-01-02', { plans: ['p'] })); ok(!L.avisos(s, '2026-01-03').some(x => x.kind === 'plan'));
 });
-test('consumo entre llenos, con un repostaje parcial en medio', () => {
-  const f = (id, date, km, qty, full, cost) => e(id, 'combustible', date, { km, qty, full, cost });
-  const c = L.consumo([f('1', '2026-01-01', 1000, 40, true, 60), f('2', '2026-01-10', 1300, 10, false, 15), f('3', '2026-01-20', 1600, 26, true, 39)], 'c');
-  eq(c.tramos.length, 1); eq(c.media, 6); eq(c.precio, 1.5);
-});
 test('lecturas que no cuadran', () => {
   const log = [e('1', 'km', '2026-01-01', { km: 1000 }), e('2', 'km', '2026-03-01', { km: 3000 })];
   ok(L.kmNoCuadra(log, 'c', '2026-02-01', 900)); ok(L.kmNoCuadra(log, 'c', '2026-02-01', 3500)); eq(L.kmNoCuadra(log, 'c', '2026-02-01', 2000), ''); eq(L.kmNoCuadra(log, 'c', '2026-02-01', 900, '1'), '');
@@ -79,3 +74,20 @@ test('panel: resumen del mecánico, progreso y últimos 12 meses', () => {
 test('cita con hora en el calendario', () => {
   const t = L.ics([{ uid: 'x', date: '2026-12-31', time: '23:30', title: 'Cita' }]); ok(t.includes('DTSTART:20261231T233000')); ok(t.includes('DTEND:20270101T003000'));
 });
+test('recomendadas según el vehículo; sin apuntar no avisan', () => {
+  const k = c => L.recomendadas({ plans: [] }, Object.assign({ id: 'c' }, c)).map(x => x.rec.k);
+  ok(k({ type: 'turismo', fuel: 'gasolina' }).includes('bujias')); ok(!k({ type: 'turismo', fuel: 'diesel' }).includes('bujias')); ok(!k({ type: 'turismo', fuel: 'electrico' }).includes('aceite'));
+  ok(k({ type: 'moto', fuel: 'gasolina' }).includes('cadena')); ok(!k({ type: 'moto', fuel: 'gasolina' }).includes('correa')); ok(!k({ type: 'turismo', fuel: 'gasolina' }).includes('cadena'));
+  const p = { id: 'craceite', car: 'c', rec: 'aceite', name: 'Aceite y filtro', km: 20000, months: 0 }, s = S({ plans: [p], log: [e('1', 'km', '2026-01-01', { km: 100 })] });
+  ok(!L.avisos(s, '2026-01-02').some(a => a.kind === 'plan')); s.log.push(e('2', 'taller', '2026-01-02', { km: 500, plans: ['craceite'] }));
+  eq(L.avisos(s, '2026-01-02').find(a => a.kind === 'plan').km, 20500); p.off = 1; ok(!L.avisos(s, '2026-01-02').some(a => a.kind === 'plan'));
+});
+test('seguro sin vencimiento: no avisa ni arrastra el anterior', () => {
+  ok(!L.avisos(S({ log: [e('1', 'seguro', '2024-01-01', { next: '2025-01-01' }), e('2', 'seguro', '2025-01-01')] }), '2026-01-01').some(a => a.kind === 'seguro'));
+});
+test('gráfica: todas las lecturas, también del mismo día, y ejes redondos', () => {
+  const P = L.serieKm([e('1', 'km', '2026-01-01', { km: 100 }), e('2', 'taller', '2026-01-01', { km: 200 }), e('3', 'km', '2026-02-01', { km: 900 }), e('4', 'gasto', '2026-02-02')], 'c');
+  eq(P.map(p => p.v), [100, 200, 900]); ok(P[0].t < P[1].t && P[1].t < P[2].t);
+  eq(L.escala(36000, 62570), [30000, 40000, 50000, 60000, 70000]); const u = L.escala(5000, 5000); ok(u[0] <= 5000 && u[u.length - 1] >= 5000 && u.length > 1); eq(L.escala(0, 0)[0], 0);
+});
+test('texto de cada cuánto', () => { eq(L.cadaCuanto(12, 15000), 'cada 15.000 km o 1 año'); eq(L.cadaCuanto(1, 0), 'cada mes'); eq(L.cadaCuanto(24, 0), 'cada 2 años'); });

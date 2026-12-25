@@ -1,4 +1,4 @@
-/* Reglas de Garaje: fechas, ITV, kilometraje, vencimientos, consumo, gastos y calendario.
+/* Reglas de Garaje: fechas, ITV, kilometraje, revisiones, vencimientos, gastos y calendario.
  * Solo funciones puras (sin pantalla ni almacenamiento), comprobadas en pruebas/logica.test.js. */
 
 /* ───── Fechas («YYYY-MM-DD») ───── */
@@ -41,20 +41,57 @@ const fmtEur = n => fmtNum(n, Math.abs(n - Math.round(n)) < .005 ? 0 : 2) + ' �
 const TIPOS_COCHE = { turismo: ['Turismo', '🚗'], moto: ['Moto', '🏍️'], furgoneta: ['Furgoneta (mercancías)', '🚐'], caravana: ['Autocaravana', '🚌'], otro: ['Otro', '🚙'] };
 const COMBUSTIBLES = { gasolina: 'Gasolina', diesel: 'Diésel', hibrido: 'Híbrido', enchufable: 'Híbrido enchufable', electrico: 'Eléctrico', glp: 'GLP / GNC' };
 const TIPOS = {
-  km: { n: 'Kilómetros', v: 'Lectura de kilómetros' }, combustible: { n: 'Combustible', v: 'Repostaje' }, taller: { n: 'Taller', v: 'Visita al taller' },
+  km: { n: 'Kilómetros', v: 'Lectura de kilómetros' }, revision: { n: 'Revisión', v: 'Revisión en casa' }, taller: { n: 'Taller', v: 'Visita al taller' },
   itv: { n: 'ITV', v: 'ITV' }, neumaticos: { n: 'Neumáticos', v: 'Neumáticos' }, seguro: { n: 'Seguro', v: 'Seguro' }, gasto: { n: 'Otro gasto', v: 'Otro gasto' },
+  combustible: { n: 'Combustible', v: 'Repostaje' },   // ya no se apunta: solo para leer apuntes de la versión 1.0
 };
 const CATS_GASTO = ['Impuesto de circulación', 'Aparcamiento', 'Peajes', 'Lavado', 'Accesorios', 'Multas', 'Financiación', 'Otros'];
 const OPS_NEU = { cambio: 'Neumáticos nuevos', permuta: 'Cambio de temporada', rotacion: 'Rotación', reparacion: 'Reparación', presion: 'Revisar presión' };
 const EJES = { todos: 'Los cuatro', del: 'Delanteros', tra: 'Traseros', uno: 'Solo uno' };
 const RES_ITV = { favorable: 'Favorable', leves: 'Favorable con defectos leves', desfavorable: 'Desfavorable', negativa: 'Negativa' };
 const COBERTURAS = ['Terceros', 'Terceros ampliado', 'Todo riesgo con franquicia', 'Todo riesgo'];
-const PLANTILLAS = [
-  { name: 'Aceite y filtro', months: 12, km: 15000, t: 'taller' }, { name: 'Revisión general', months: 12, km: 20000, t: 'taller' },
-  { name: 'Filtros de aire y habitáculo', months: 24, km: 30000, t: 'taller' }, { name: 'Líquido de frenos', months: 24, km: 0, t: 'taller' },
-  { name: 'Correa de distribución', months: 120, km: 120000, t: 'taller' }, { name: 'Rotación de neumáticos', months: 0, km: 10000, t: 'neumaticos' },
-  { name: 'Presión de los neumáticos', months: 1, km: 0, t: 'neumaticos' }, { name: 'Impuesto de circulación', months: 12, km: 0, t: 'gasto' },
+/* Revisiones recomendadas. t: «revision» se hace en casa; «taller» y «neumaticos» se completan con la visita al taller.
+ * Son intervalos orientativos habituales; en cada vehículo se pueden cambiar u ocultar. no/solo: combustibles o tipos. */
+const TERMICOS = ['gasolina', 'diesel', 'hibrido', 'enchufable', 'glp'];
+const RECOMENDADAS = [
+  { k: 'presion', name: 'Presión de los neumáticos', months: 1, km: 0, t: 'revision' },
+  { k: 'nivelaceite', name: 'Nivel de aceite', months: 1, km: 1500, t: 'revision', solo: TERMICOS },
+  { k: 'nivelrefri', name: 'Nivel de refrigerante', months: 1, km: 0, t: 'revision' },
+  { k: 'nivelfrenos', name: 'Nivel de líquido de frenos', months: 3, km: 0, t: 'revision' },
+  { k: 'lavaparabrisas', name: 'Líquido lavaparabrisas', months: 1, km: 0, t: 'revision', no: ['moto'] },
+  { k: 'luces', name: 'Luces e intermitentes', months: 1, km: 0, t: 'revision' },
+  { k: 'dibujo', name: 'Dibujo y estado de los neumáticos', months: 3, km: 5000, t: 'revision' },
+  { k: 'escobillas', name: 'Escobillas del limpiaparabrisas', months: 12, km: 0, t: 'revision', no: ['moto'] },
+  { k: 'cadena', name: 'Tensar y engrasar la cadena', months: 0, km: 1000, t: 'revision', solo: ['moto'] },
+  { k: 'aceite', name: 'Aceite y filtro', months: 12, km: 15000, t: 'taller', solo: TERMICOS },
+  { k: 'filtroaire', name: 'Filtro de aire', months: 24, km: 30000, t: 'taller', solo: TERMICOS },
+  { k: 'habitaculo', name: 'Filtro del habitáculo', months: 12, km: 15000, t: 'taller', no: ['moto'] },
+  { k: 'filtrocomb', name: 'Filtro de combustible', months: 48, km: 60000, t: 'taller', solo: TERMICOS },
+  { k: 'bujias', name: 'Bujías', months: 0, km: 60000, t: 'taller', solo: ['gasolina', 'hibrido', 'enchufable', 'glp'] },
+  { k: 'pastillas', name: 'Pastillas de freno', months: 0, km: 40000, t: 'taller' },
+  { k: 'discos', name: 'Discos de freno', months: 0, km: 80000, t: 'taller' },
+  { k: 'liqfrenos', name: 'Líquido de frenos', months: 24, km: 0, t: 'taller' },
+  { k: 'refrigerante', name: 'Cambio de refrigerante', months: 60, km: 100000, t: 'taller' },
+  { k: 'correa', name: 'Correa de distribución', months: 120, km: 120000, t: 'taller', solo: TERMICOS, no: ['moto'] },
+  { k: 'bateria', name: 'Batería de 12 V', months: 60, km: 0, t: 'taller' },
+  { k: 'aire', name: 'Aire acondicionado', months: 24, km: 0, t: 'taller', no: ['moto'] },
+  { k: 'amortiguadores', name: 'Amortiguadores', months: 0, km: 80000, t: 'taller' },
+  { k: 'rotacion', name: 'Rotación de neumáticos', months: 0, km: 10000, t: 'neumaticos', no: ['moto'] },
+  { k: 'alineacion', name: 'Alineación de la dirección', months: 0, km: 20000, t: 'neumaticos', no: ['moto'] },
+  { k: 'neumaticos', name: 'Cambio de neumáticos', months: 72, km: 40000, t: 'neumaticos' },
 ];
+const recDe = p => RECOMENDADAS.find(x => x.k === p.rec) || (p.once ? null : RECOMENDADAS.find(x => x.name === p.name)) || null;
+/* Recomendadas que tienen sentido para el vehículo, con el plan guardado (si ya se ha usado o cambiado) */
+function recomendadas(s, c) {
+  const vale = x => !(x.no || []).includes(c.type) && (!x.solo || (x.solo.includes('moto') ? c.type === 'moto' : x.solo.includes(c.fuel || 'gasolina')));
+  const pl = s.plans.filter(p => p.car === c.id && !p.once);
+  return RECOMENDADAS.map(x => ({ rec: x, plan: pl.find(p => recDe(p) === x) || null })).filter(o => o.plan || vale(o.rec));
+}
+const tipoPlan = p => (recDe(p) || {}).t || p.t || 'taller';
+function cadaCuanto(m, km) {
+  const t = m ? (m === 1 ? (km ? '1 mes' : 'mes') : m === 12 ? (km ? '1 año' : 'año') : m % 12 ? `${m} meses` : `${m / 12} años`) : '';
+  return [km ? 'cada ' + fmtKm(km) : '', t ? (km ? 'o ' : 'cada ') + t : ''].filter(Boolean).join(' ');
+}
 
 /* ───── ITV (España, RD 920/2017) ───── */
 /* Tramos [hasta qué edad en meses, cada cuántos meses]; el primero es el periodo sin ITV. */
@@ -75,6 +112,17 @@ function proximaITV(tipo, mat, fecha, caducaba) {
 const porFecha = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.km ?? 0) - (b.km ?? 0) || (a.id < b.id ? -1 : 1);
 const lecturas = (log, car) => log.filter(e => e.car === car && e.km != null).sort(porFecha);
 const ultimaLectura = (log, car) => lecturas(log, car).pop() || null;
+/* Puntos de la gráfica: todas las lecturas, también varias del mismo día (repartidas dentro del día). t en días. */
+function serieKm(log, car) {
+  const L = lecturas(log, car), n = {}, v = {}; L.forEach(e => n[e.date] = (n[e.date] || 0) + 1);
+  return L.map(e => { const i = v[e.date] = (v[e.date] || 0) + 1; return { id: e.id, date: e.date, type: e.type, v: e.km, t: Fechas.utc(e.date) / 864e5 + (i - 1) / n[e.date] }; });
+}
+/* Marcas redondas para un eje: [mín, …, máx] */
+function escala(a, b, n = 4) {
+  if (a === b) { a = Math.max(0, a - 500); b += 500; }
+  const p = 10 ** Math.floor(Math.log10((b - a) / n)), paso = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => (b - a) / k <= n), ini = Math.floor(a / paso + 1e-9) * paso, out = [];
+  for (let x = ini; ; x += paso) { out.push(Math.round(x)); if (x >= b - 1e-6) return out; }
+}
 /* Lectura conocida más cercana hasta esa fecha (para revisiones apuntadas sin kilómetros) */
 const kmEn = (log, car, fecha) => { const l = lecturas(log, car).filter(e => e.date <= fecha).pop(); return l ? l.km : null; };
 /* Kilómetros al día según el último año de lecturas; null si aún no hay datos suficientes */
@@ -93,8 +141,8 @@ function kmNoCuadra(log, car, fecha, km, id) {
 
 /* ───── Vencimientos ───── */
 const ultimoDe = (log, car, f) => log.filter(e => e.car === car && f(e)).sort(porFecha).pop() || null;
-const vigenteITV = (s, c) => ultimoDe(s.log, c.id, e => e.type === 'itv' && !!e.next);
-const vigenteSeguro = (s, c) => ultimoDe(s.log, c.id, e => e.type === 'seguro' && !!e.next);
+const vigenteITV = (s, c) => ultimoDe(s.log, c.id, e => e.type === 'itv');
+const vigenteSeguro = (s, c) => ultimoDe(s.log, c.id, e => e.type === 'seguro');
 const AVISO_KM = 1000;
 function estado(a, hoy) {
   const d = a.date ? Fechas.dias(hoy, a.date) : null;
@@ -120,12 +168,13 @@ function avisos(s, hoy) {
   const out = [];
   s.cars.filter(c => !c.old).forEach(c => {
     const u = ultimaLectura(s.log, c.id), r = ritmo(s.log, c.id), add = a => { a.car = c.id; a.id = `${a.kind}-${a.plan || c.id}`; a.st = estado(a, hoy); a.pct = progreso(a, hoy); a.orden = [a.date, a.est].filter(Boolean).sort()[0] || (a.st === 'venc' ? hoy : '9999'); out.push(a); };
-    const itv = vigenteITV(s, c), fi = itv ? itv.next : c.itv0 || (primeraITV(c.type, c.mat) >= hoy ? primeraITV(c.type, c.mat) : '');
+    const itv = vigenteITV(s, c), fi = itv ? itv.next || '' : c.itv0 || (primeraITV(c.type, c.mat) >= hoy ? primeraITV(c.type, c.mat) : '');
     const mala = itv && /desfavorable|negativa/.test(itv.result || '');
-    add({ kind: 'itv', title: mala ? 'Repetir la ITV' : 'ITV', date: fi, desde: itv ? itv.date : '', margen: 45 });
-    const seg = vigenteSeguro(s, c); add({ kind: 'seguro', title: 'Seguro' + (seg && seg.company ? ' · ' + seg.company : ''), date: seg ? seg.next : c.seg0 || '', desde: seg ? seg.date : '', margen: 45 });
+    if (!itv || fi) add({ kind: 'itv', title: mala ? 'Repetir la ITV' : 'ITV', date: fi, desde: itv ? itv.date : '', margen: 45 });
+    const seg = vigenteSeguro(s, c); if (!seg || seg.next) add({ kind: 'seguro', title: 'Seguro' + (seg && seg.company ? ' · ' + seg.company : ''), date: seg ? seg.next : c.seg0 || '', desde: seg ? seg.date : '', margen: 45 });
     s.plans.filter(p => p.car === c.id).forEach(p => {
-      const v = vencePlan(s, c, p); if (!v) return;
+      if (p.off || (!p.once && !p.months && !p.km)) return;   // oculta, o sin repetición
+      const v = vencePlan(s, c, p); if (!v || (recDe(p) && !v.desde && v.desdeKm == null)) return;
       const kmLeft = v.km != null && u ? v.km - u.km : null;
       // Fecha estimada en la que se alcanzarán los kilómetros, al ritmo actual
       const est = kmLeft != null && r ? Fechas.sumar(Math.min(36500, Math.max(-36500, Math.round(kmLeft / r))), u.date) : '';
@@ -140,18 +189,6 @@ function textoAviso(a, hoy) {
   if (a.date) { const d = Fechas.dias(hoy, a.date); t.push(`${fmtFecha(a.date)}${a.time ? ', ' + a.time : ''} (${relativo(d)})`); }
   if (a.kmLeft != null) t.push(a.kmLeft < 0 ? `pasado por ${fmtKm(-a.kmLeft)}` : `faltan ${fmtKm(a.kmLeft)}`);
   return t.join(' · ') || 'Sin fecha: toca para completarlo';
-}
-
-/* ───── Consumo: de un depósito lleno al siguiente ───── */
-function consumo(log, car, unidad = 'l') {
-  const L = log.filter(e => e.car === car && e.type === 'combustible' && (e.unit || 'l') === unidad && e.qty > 0).sort(porFecha);
-  const tramos = []; let ini = null, q = 0;
-  L.forEach(e => {
-    if (ini != null) q += e.qty;
-    if (e.full && e.km != null) { if (ini != null && e.km > ini) tramos.push({ id: e.id, date: e.date, km: e.km - ini, qty: q, c: q * 100 / (e.km - ini) }); ini = e.km; q = 0; }
-  });
-  const km = tramos.reduce((a, t) => a + t.km, 0), qty = tramos.reduce((a, t) => a + t.qty, 0), con = L.filter(e => e.cost > 0);
-  return { tramos, media: km ? qty * 100 / km : null, precio: con.length ? con.reduce((a, e) => a + e.cost, 0) / con.reduce((a, e) => a + e.qty, 0) : null, total: L.reduce((a, e) => a + e.qty, 0) };
 }
 
 /* ───── Resumen de visitas al mecánico ───── */
@@ -207,8 +244,8 @@ function ics(evs, ahora) {   // evs: [{uid, date, title, text}]
 const urlGoogle = e => 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.title) + '&dates=' + rango(e).join('/') + '&details=' + encodeURIComponent(e.text || '');
 function csv(s) {
   const c = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }, n = (v, d) => v == null ? '' : v.toFixed(d).replace('.', ',');
-  const F = [['Fecha', 'Vehículo', 'Matrícula', 'Tipo', 'Concepto', 'Lugar', 'Km', 'Importe', 'Cantidad', 'Unidad', 'Notas']];
-  [...s.log].sort(porFecha).forEach(e => { const k = s.cars.find(x => x.id === e.car) || {}; F.push([e.date, k.name, k.plate, catDe(e), tituloApunte(e), e.place || e.company, e.km == null ? '' : e.km, n(e.cost, 2), e.qty ? n(e.qty, 2) : '', e.qty ? (e.unit === 'kwh' ? 'kWh' : 'l') : '', e.note]); });
+  const F = [['Fecha', 'Vehículo', 'Matrícula', 'Tipo', 'Concepto', 'Lugar', 'Km', 'Importe', 'Notas']];
+  [...s.log].sort(porFecha).forEach(e => { const k = s.cars.find(x => x.id === e.car) || {}; F.push([e.date, k.name, k.plate, catDe(e), tituloApunte(e), e.place || e.company, e.km == null ? '' : e.km, n(e.cost, 2), e.note]); });
   return '\ufeff' + F.map(r => r.map(c).join(';')).join('\r\n') + '\r\n';
 }
 function tituloApunte(e) {
@@ -220,4 +257,4 @@ function tituloApunte(e) {
   if (e.type === 'combustible') return e.unit === 'kwh' ? 'Recarga' : 'Repostaje';
   return TIPOS[e.type].v;
 }
-if (typeof module !== 'undefined') module.exports = { Fechas, relativo, numero, fmtNum, fmtEur, primeraITV, proximaITV, ritmo, kmNoCuadra, avisos, textoAviso, consumo, porCategoria, porMes, costeKm, ics, csv, kmEn, resumenTaller, ultimos12, urlGoogle };
+if (typeof module !== 'undefined') module.exports = { Fechas, relativo, numero, fmtNum, fmtEur, primeraITV, proximaITV, ritmo, kmNoCuadra, avisos, textoAviso, porCategoria, recomendadas, tipoPlan, cadaCuanto, serieKm, escala, porMes, costeKm, ics, csv, kmEn, resumenTaller, ultimos12, urlGoogle };
