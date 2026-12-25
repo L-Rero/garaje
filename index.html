@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Garaje</title>
+<meta name="description" content="ITV, taller, neumáticos, seguro, kilómetros y gastos de los vehículos del hogar, con datos cifrados.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Garaje">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="garaje.css">
+</head>
+<body>
+<div id="setup" hidden></div>
+<div id="app" hidden>
+  <div class="nav" id="nav"><span class="nl" id="navL"></span><b class="nt" id="navT"></b><span class="nr" id="navR"></span></div>
+  <main id="m"></main>
+  <nav class="tabbar"></nav>
+</div>
+<div id="ts" class="ts" hidden></div>
+<script>
+/* Sin zoom: iOS ignora user-scalable=no, así que se bloquean el pellizco y el doble toque */
+document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+</script>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/crypto.js"></script>
+<script src="js/common.js"></script>
+<script src="js/logica.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/archivos.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/vistas.js"></script>
+<script src="js/setup.js"></script>
+<script>
+window.addEventListener('error', e => { try { toast('Error: ' + (e.message || 'desconocido'), 6000); } catch (x) {} });
+boot();
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // Cuando se instala una versión nueva, la app se recarga sola una vez para usarla
+  let recargada = false;
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada) { recargada = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then(r => {
+    r.addEventListener('updatefound', () => { const w = r.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('Hay una versión nueva. Cierra y vuelve a abrir la app para usarla.', 8000); }); });
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>
