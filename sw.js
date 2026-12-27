@@ -1,7 +1,7 @@
 /* Service worker: guarda la app para que abra sin conexión. Nunca guarda datos del usuario
  * (las llamadas a Supabase no pasan por la caché). Al actualizar solo se renueva esta caché:
  * los apuntes están en IndexedDB y no se tocan. Cambia VERSION al publicar cambios. */
-const VERSION = 'garaje-1.0-r3';
+const VERSION = 'garaje-1.0-r4';
 const ASSETS = ['./', 'index.html', 'garaje.css', 'config.js', 'manifest.webmanifest',
   'js/crypto.js', 'js/common.js', 'js/logica.js', 'js/datos.js', 'js/archivos.js', 'js/sync.js', 'js/vistas.js', 'js/setup.js',
   'vendor/supabase.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

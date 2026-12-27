@@ -7,9 +7,11 @@
  * y las funciones globales blank(), rebase(), stamp(), merge(), docsOf(), fromDocs() y render(). */
 const DEV = { d: null, key: null, sm: { revs: {}, pushed: {} } };
 let persistT = null;
+/* DEV.pend: hay datos guardados que aún no se han cargado (app bloqueada o arrancando). Mientras tanto S está vacío,
+ * así que no se guarda ni se sincroniza nada: se escribiría ese vacío encima de los datos. */
 async function persistNow() {
   clearTimeout(persistT); persistT = null;
-  if (!DEV.key) return;
+  if (!DEV.key || DEV.pend) return;
   try { await IDB.set(APP.stateKey, await CR.encrypt(DEV.key, { S, sm: DEV.sm })); }
   catch (e) { console.error(e); toast('No se pudo guardar en el dispositivo'); }
 }
@@ -20,15 +22,15 @@ function save() {
 }
 async function loadState() {
   const e = await IDB.get(APP.stateKey);
-  if (!e) { S = blank(); DEV.sm = { revs: {}, pushed: {} }; rebase(); return; }
+  if (!e) { DEV.pend = false; S = blank(); DEV.sm = { revs: {}, pushed: {} }; rebase(); return; }
   let o;
   try { o = await CR.decrypt(DEV.key, e.iv, e.data); }
   catch (err) {
     // La clave cambió desde la otra app (nueva contraseña del hogar): se vuelve a descargar todo del hogar.
-    if (DEV.d && DEV.d.mode === 'sync') { S = blank(); DEV.sm = { revs: {}, pushed: {} }; rebase(); return; }
+    if (DEV.d && DEV.d.mode === 'sync') { DEV.pend = false; S = blank(); DEV.sm = { revs: {}, pushed: {} }; rebase(); return; }
     throw err;
   }
-  S = Object.assign(blank(), o.S); DEV.sm = o.sm || { revs: {}, pushed: {} }; rebase();
+  S = Object.assign(blank(), o.S); DEV.sm = o.sm || { revs: {}, pushed: {} }; rebase(); DEV.pend = false;
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && persistT) persistNow(); });
 
@@ -62,7 +64,7 @@ const SYNC = (() => {
   }
 
   async function run() {
-    if (!on()) return;
+    if (!on() || DEV.pend) return;
     if (busy) { again = true; return; }
     if (!navigator.onLine) { setSt('off'); return; }
     busy = true; setSt('busy');

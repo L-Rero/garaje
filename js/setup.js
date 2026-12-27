@@ -279,7 +279,7 @@ async function wipeDevice(msg) {
   try { if (DEV.d && DEV.d.deviceId && !msg) await SYNC.client().from('devices').update({ revoked: true }).eq('id', DEV.d.deviceId); } catch (e) {}
   try { if (SYNC.client()) await SYNC.client().auth.signOut({ scope: 'local' }); } catch (e) {}
   await IDB.clear(); try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
-  DEV.d = null; DEV.key = null; S = blank();
+  DEV.d = null; DEV.key = null; DEV.pend = false; S = blank();
   if (msg) setupBox(`<h2>Dispositivo desvinculado</h2><p class="st">${esc(msg)}</p><button class="bt w" onclick="location.reload()">Empezar de nuevo</button>`);
   else location.reload();
 }
@@ -296,7 +296,7 @@ async function boot() {
       if (SYNC.configured() && /access_token|type=signup|type=recovery/.test(hash)) { const sb = SYNC.client(); await sb.auth.getSession(); history.replaceState(null, '', location.pathname); if (/type=recovery/.test(hash)) return newAccPw(); }
       return welcome();
     }
-    DEV.key = DEV.d.key;
+    DEV.pend = true; DEV.key = DEV.d.key;
     if (DEV.d.mode === 'sync') SYNC.client();
     if (DEV.d.lock) return lockScreen();
     await startApp();
