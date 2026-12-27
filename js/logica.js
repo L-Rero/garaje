@@ -191,9 +191,10 @@ function textoAviso(a, hoy) {
   return t.join(' · ') || 'Sin fecha: toca para completarlo';
 }
 
-/* ───── Resumen de visitas al mecánico ───── */
+/* ───── Resumen de visitas al mecánico (los neumáticos se cambian en el taller: también son visitas) ───── */
+const esVisita = e => e.type === 'taller' || e.type === 'neumaticos';
 function resumenTaller(log, car, hoy) {
-  const V = log.filter(e => e.car === car && e.type === 'taller' && e.date <= hoy).sort(porFecha).reverse(), con = V.filter(e => e.cost > 0), u = V[0] || null;
+  const V = log.filter(e => e.car === car && esVisita(e) && e.date <= hoy).sort(porFecha).reverse(), con = V.filter(e => e.cost > 0), u = V[0] || null;
   const km = u ? u.km ?? kmEn(log, car, u.date) : null, act = ultimaLectura(log, car), lug = {};
   V.forEach(e => { if (e.place) lug[e.place] = (lug[e.place] || 0) + 1; });
   return { visitas: V, n: V.length, total: suma(con), media: con.length ? suma(con) / con.length : null, ultima: u, dias: u ? Fechas.dias(u.date, hoy) : null, kmDesde: km != null && act ? act.km - km : null,
@@ -257,4 +258,4 @@ function tituloApunte(e) {
   if (e.type === 'combustible') return e.unit === 'kwh' ? 'Recarga' : 'Repostaje';
   return TIPOS[e.type].v;
 }
-if (typeof module !== 'undefined') module.exports = { Fechas, relativo, numero, fmtNum, fmtEur, primeraITV, proximaITV, ritmo, kmNoCuadra, avisos, textoAviso, porCategoria, recomendadas, tipoPlan, cadaCuanto, serieKm, escala, porMes, costeKm, ics, csv, kmEn, resumenTaller, ultimos12, urlGoogle };
+if (typeof module !== 'undefined') module.exports = { esVisita, Fechas, relativo, numero, fmtNum, fmtEur, primeraITV, proximaITV, ritmo, kmNoCuadra, avisos, textoAviso, porCategoria, recomendadas, tipoPlan, cadaCuanto, serieKm, escala, porMes, costeKm, ics, csv, kmEn, resumenTaller, ultimos12, urlGoogle };

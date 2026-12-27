@@ -3,7 +3,8 @@
 App web instalable (PWA) para llevar los vehículos del hogar: ITV, taller, revisiones, neumáticos, seguro, kilómetros, gastos, ficha técnica y documentos.
 
 - **Un panel por vehículo.** Gráfica de kilometraje, revisiones y vencimientos agrupados, visitas al mecánico, gastos, neumáticos y seguro.
-- **Revisiones.** Comprobaciones en casa y mantenimientos recomendados (`RECOMENDADAS` en `js/logica.js`), con intervalos que cada uno puede cambiar u ocultar.
+- **Revisiones.** Comprobaciones en casa y mantenimientos recomendados (`RECOMENDADAS` en `js/logica.js`), con intervalos que cada uno puede cambiar u ocultar, y revisiones propias.
+- **Personalizable.** Tema, color, pestaña inicial y panel, por dispositivo.
 - **Avisos calculados.** La ITV se calcula con la normativa española (RD 920/2017) según tipo y antigüedad. Los mantenimientos se repiten cada X meses o Y km. Las fechas se pueden pasar al calendario.
 - **Mismo hogar que Gastos y Tareas.** Misma cuenta, mismo hogar y misma contraseña del hogar.
 - **Cifrado de extremo a extremo.** El servidor solo guarda texto cifrado (AES-256-GCM), también en los documentos adjuntos.
@@ -31,6 +32,8 @@ Abre la dirección en **Safari** y pulsa **Compartir → Añadir a pantalla de i
 `node --test pruebas/logica.test.js`
 
 ## Publicar cambios
-1. Sube `VERSION_APP` y cambia los textos de `NOVEDADES` en `js/vistas.js`.
-2. Cambia `VERSION` en `sw.js` (por ejemplo `garaje-1.2`) para que los móviles descarguen la versión nueva.
+1. Sube `VERSION_APP` y añade la versión a `NOTAS` en `js/vistas.js`.
+2. Cambia `VERSION` en `sw.js` (por ejemplo `garaje-1.1`) para que los móviles descarguen la versión nueva.
 3. Sube los cambios a `main`: GitHub Pages los publica solo.
+
+**Los datos del usuario nunca se borran al actualizar.** Los apuntes están en IndexedDB (`garaje-state`) y en `docs`, fuera de la caché de la app. No cambies esas claves ni quites la lectura de campos o tipos antiguos (por ejemplo `combustible` o `neumaticos`).

@@ -8,7 +8,8 @@ const noU = x => JSON.stringify(x, (k, v) => k === 'u' ? undefined : v);
 const byId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = s => document.querySelector(s);
-const toast = (m, ms) => { const e = $('#ts'); if (!e) return; e.textContent = m; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, ms || 3500); };
+/* acc: botón opcional {t: texto, fn} (p. ej. «Deshacer») */
+const toast = (m, ms, acc) => { const e = $('#ts'); if (!e) return; e.textContent = m; if (acc) { const b = document.createElement('button'); b.textContent = acc.t; b.onclick = () => { e.hidden = true; acc.fn(); }; e.append(b); } e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, ms || 3500); };
 
 /* Une dos listas de elementos {id, u}: gana la versión más reciente y se respetan los borrados. */
 function mergeList(a, b, del) {
@@ -22,10 +23,31 @@ function mergeList(a, b, del) {
 function modal(html, onClose) {
   closeModal(); const w = document.createElement('div'); w.className = 'mdw'; w.id = 'mdw';
   w.innerHTML = `<div class="md" role="dialog" aria-modal="true">${html}</div>`;
-  w.addEventListener('mousedown', e => { if (e.target === w) { closeModal(); onClose && onClose(); } });
-  document.body.appendChild(w); const f = w.querySelector('input,textarea,button'); if (f) setTimeout(() => f.focus(), 30); return w;
+  // Tocar fuera cierra. Se espera al «click» (no a la pulsación) para que el toque no llegue a lo que hay debajo,
+  // y se exige que empiece fuera para no cerrar al seleccionar texto y soltar en el fondo.
+  let fuera = false; const cerrar = w.cerrar = () => { closeModal(); onClose && onClose(); };
+  w.addEventListener('pointerdown', e => { fuera = e.target === w; });
+  w.addEventListener('click', e => { if (e.target === w && fuera) cerrar(); });
+  document.body.appendChild(w); fijarFondo(w); const f = w.querySelector('input,textarea,button'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 30); return w;
 }
-const closeModal = () => { const w = $('#mdw'); if (w) w.remove(); };
+const closeModal = () => { const w = $('#mdw'); if (w) w.remove(); document.documentElement.classList.remove('mdo'); };
+document.addEventListener('keydown', e => { const w = e.key === 'Escape' && $('#mdw'); if (w && w.cerrar) w.cerrar(); });
+/* Con una ventana abierta el fondo no se mueve. iOS no siempre respeta overflow:hidden, así que además se anulan
+ * los gestos que no desplazan nada dentro de la propia ventana. */
+function fijarFondo(w) {
+  document.documentElement.classList.add('mdo'); let x0 = 0, y0 = 0;
+  w.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  w.addEventListener('touchmove', e => {
+    if (!e.cancelable || e.touches.length > 1 || e.target.closest('input[type=range]')) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0, hor = Math.abs(dx) > Math.abs(dy);
+    for (let n = e.target; n && n !== w; n = n.parentElement) {
+      const c = getComputedStyle(n), libre = hor ? /auto|scroll/.test(c.overflowX) && n.scrollWidth > n.clientWidth + 1
+        : /auto|scroll/.test(c.overflowY) && n.scrollHeight > n.clientHeight + 1 && (dy > 0 ? n.scrollTop > 0 : n.scrollTop + n.clientHeight < n.scrollHeight - 1);
+      if (libre) return;
+    }
+    e.preventDefault();
+  }, { passive: false });
+}
 function askText(title, o) {
   o = o || {};
   return new Promise(res => {
